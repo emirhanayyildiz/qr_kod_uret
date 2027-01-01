@@ -23,7 +23,10 @@ def generate_qr_code(content, output_path):
         border=4,
     )
     qr.add_data(content.strip())
-    qr.make(fit=True)
+    try:
+        qr.make(fit=True)
+    except qrcode.exceptions.DataOverflowError as exc:
+        raise ValueError("İçerik tek bir QR koduna sığmıyor.") from exc
     image = qr.make_image(fill_color="black", back_color="white")
     destination = Path(output_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
