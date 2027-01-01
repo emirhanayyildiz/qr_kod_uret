@@ -1,54 +1,72 @@
-"""
-qr_kod_uret - QR Kod Üretici (simülasyon)
-Otomatik oluşturulmuş Tkinter arayüzlü otomasyon aracı.
-"""
-
-import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
-import os, sys, threading, time, datetime, json, random, re, hashlib, shutil
+from pathlib import Path
 
 
-class App:
-    def __init__(self, root):
-        self.root = root
-        self.root.title("17. QR Kod Üretici (simülasyon)")
-        self.root.geometry("640x480")
-        self.build_ui()
+MAX_CONTENT_LENGTH = 2048
 
-    def build_ui(self):
-        ttk.Label(self.root, text="17. QR Kod Üretici (simülasyon)", font=("Segoe UI", 16, "bold")).pack(pady=10)
-        ttk.Label(self.root, text="QR kod bilgisi üretir", wraplength=600).pack(pady=5)
 
-        frame = ttk.Frame(self.root)
-        frame.pack(pady=10, fill="x", padx=20)
+def generate_qr_code(content, output_path):
+    """Create a PNG QR code from user-provided text or a URL."""
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("QR içeriği boş olamaz.")
+    if len(content) > MAX_CONTENT_LENGTH:
+        raise ValueError(f"İçerik en fazla {MAX_CONTENT_LENGTH} karakter olabilir.")
 
-        ttk.Label(frame, text="Girdi / Parametre:").pack(anchor="w")
-        self.entry = ttk.Entry(frame)
-        self.entry.pack(fill="x", pady=5)
+    try:
+        import qrcode
+    except ImportError as exc:
+        raise RuntimeError("QR üretimi için 'pip install -r requirements.txt' komutunu çalıştırın.") from exc
 
-        ttk.Button(self.root, text="Çalıştır", command=self.run_task).pack(pady=10)
-        ttk.Label(self.root, text="Çıktı:").pack(anchor="w", padx=20)
+    qr = qrcode.QRCode(
+        version=None,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        box_size=10,
+        border=4,
+    )
+    qr.add_data(content.strip())
+    qr.make(fit=True)
+    image = qr.make_image(fill_color="black", back_color="white")
+    destination = Path(output_path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    image.save(destination, format="PNG")
+    return destination
 
-        self.output = tk.Text(self.root, height=15)
-        self.output.pack(fill="both", expand=True, padx=20, pady=10)
 
-    def log(self, msg):
-        self.output.insert("end", f"[{datetime.datetime.now():%H:%M:%S}] {msg}\n")
-        self.output.see("end")
+def run_app():
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, ttk
 
-    def run_task(self):
-        value = self.entry.get().strip()
-        threading.Thread(target=self._work, args=(value,), daemon=True).start()
+    root = tk.Tk()
+    root.title("QR Kod Üretici")
+    root.geometry("500x260")
 
-    def _work(self, value):
+    ttk.Label(root, text="Metin veya URL").pack(anchor="w", padx=16, pady=(18, 4))
+    content_input = tk.Text(root, height=4, wrap="word")
+    content_input.pack(fill="x", padx=16)
+    status = ttk.Label(root, text="QR kodu PNG olarak kaydedilir.")
+    status.pack(padx=16, pady=10)
+
+    def create_code():
+        content = content_input.get("1.0", tk.END).strip()
+        if not content:
+            messagebox.showerror("Hata", "Önce bir metin veya URL girin.")
+            return
+        destination = filedialog.asksaveasfilename(
+            title="QR kodunu kaydet",
+            defaultextension=".png",
+            filetypes=[("PNG görseli", "*.png")],
+            initialfile="qr-kod.png",
+        )
+        if not destination:
+            return
         try:
-            self.log(f"QR içeriği: {value}")
-            self.log("QR kod başarıyla oluşturuldu (simülasyon)")
-        except Exception as e:
-            self.log(f"HATA: {e}")
+            path = generate_qr_code(content, destination)
+            status.config(text=f"QR kod kaydedildi: {path.name}")
+        except (OSError, ValueError, RuntimeError) as exc:
+            messagebox.showerror("QR oluşturulamadı", str(exc))
+
+    ttk.Button(root, text="QR Kod Oluştur", command=create_code).pack(pady=8)
+    root.mainloop()
 
 
 if __name__ == "__main__":
-    root = tk.Tk()
-    App(root)
-    root.mainloop()
+    run_app()
