@@ -20,6 +20,12 @@ class QrGeneratorTests(unittest.TestCase):
             self.assertTrue(output.is_file())
             self.assertEqual(output.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
 
+    def test_rejects_content_that_exceeds_qr_capacity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "code.png"
+            with self.assertRaises(ValueError):
+                module.generate_qr_code("漢" * 2048, output)
+
     def test_rejects_empty_or_oversized_content(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "code.png"
